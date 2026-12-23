@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o '*.zip'
+      - run: unzip -o VerityKillEffects-source.zip -x '.github/*'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -13,8 +13,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.2.1
-      - run: gradle build --no-daemon
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle clean build --no-daemon 2>&1 | tee build.log
+      - name: Test tren server Paper 26.3 rieng
+        run: |
+          mkdir -p server/plugins && cp build/libs/*.jar server/plugins/ && cd server
+          URL=$(curl -fsSL -A "VerityKE-test (github actions)" https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/latest | jq -r '.downloads."server:default".url')
+          curl -fsSL -o paper.jar "$URL"
+          echo "eula=true" > eula.txt
+          (sleep 150; echo 'ke reload'; sleep 5; echo stop) | timeout 300 java -Xmx2G -jar paper.jar --nogui
+          grep -F "Enabling VerityKillEffects" logs/latest.log
+          ! grep -E "NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|Error occurred while enabling|Could not load" logs/latest.log
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: HieuUng
-          path: build/libs/*.jar
+          name: VerityKillEffects
+          path: |
+            build/libs/*.jar
+            build.log
+            server/logs/latest.log
+
